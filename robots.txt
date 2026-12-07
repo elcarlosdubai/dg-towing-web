@@ -3,5 +3,6 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 Disallow: /email-template.html
+Disallow: /index-old-backup.html
 
 Sitemap: https://www.dgtowingllc.com/sitemap.xml
