@@ -113,10 +113,16 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: 'Falta configurar SMTP_PASS en Vercel Environment Variables.' });
   }
 
-  const { to, bcc, type, job, reviewLink } = req.body || {};
+  const { to, bcc, type, job, reviewLink, hp } = req.body || {};
+  if (hp && String(hp).trim() !== '') {
+    return res.status(200).json({ ok: true, filtered: true });
+  }
   const targetTo = to || process.env.NOTIFY_EMAIL || 'info@dgtowingllc.com';
   if (!job) {
     return res.status(400).json({ error: 'Faltan los datos del servicio.' });
+  }
+  if (type === 'web_lead' && (!String(job.pickup || '').trim() || !String(job.destination || '').trim())) {
+    return res.status(400).json({ error: 'Faltan Pickup o Destination.' });
   }
 
   const transporter = nodemailer.createTransport({

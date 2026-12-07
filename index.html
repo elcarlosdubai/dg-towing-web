@@ -805,6 +805,12 @@
           </div>
 
           <div class="quote-card-body">
+            <!-- Invisible Anti-Bot Honeypot (hidden from humans & screen readers) -->
+            <div aria-hidden="true" style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;">
+              <label for="dg-hp-field">Website</label>
+              <input type="text" id="dg-hp-field" name="website_url" tabindex="-1" autocomplete="new-password" />
+            </div>
+
             <div class="field-group">
               <label for="pickup" class="field-label" data-en="1. Where is the vehicle?" data-es="1. ¿Dónde está el vehículo?">1. Where is the vehicle?</label>
               <div class="input-wrap">
@@ -1275,6 +1281,9 @@
     }
 
     function sendQuote(channel) {
+      const hp = (document.getElementById('dg-hp-field')?.value || '').trim();
+      if (hp) return;
+
       const pickup = document.getElementById('pickup').value.trim();
       const destination = document.getElementById('destination').value.trim();
       const vehicle = document.getElementById('vehicle').value.trim();
@@ -1336,7 +1345,7 @@
         fetch('https://www.dgtowingllc.com/api/send-email', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ type: 'web_lead', job: leadJob }),
+          body: JSON.stringify({ type: 'web_lead', job: leadJob, hp }),
           keepalive: true
         });
         fetch('https://iqnigpsrmfiiydxyietl.supabase.co/rest/v1/dg_towing_logs', {
