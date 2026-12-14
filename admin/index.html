@@ -142,6 +142,38 @@
           </div>
         </section>
 
+        <!-- 4 Web Conversion KPIs (Excludes Admin Browsers) -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Visitas Reales</span>
+              <div id="stat-web-visits" class="font-bold text-xl sm:text-2xl text-navy mt-0.5">0</div>
+            </div>
+            <span class="text-xs font-bold text-slate-400" id="stat-web-visits-today">Hoy: 0</span>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Clics Llamar</span>
+              <div id="stat-web-calls" class="font-bold text-xl sm:text-2xl text-royal mt-0.5">0</div>
+            </div>
+            <span class="text-xs font-bold text-slate-400" id="stat-web-calls-today">Hoy: 0</span>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Clics WhatsApp</span>
+              <div id="stat-web-wa" class="font-bold text-xl sm:text-2xl text-emerald-700 mt-0.5">0</div>
+            </div>
+            <span class="text-xs font-bold text-slate-400" id="stat-web-wa-today">Hoy: 0</span>
+          </div>
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Clics SMS</span>
+              <div id="stat-web-sms" class="font-bold text-xl sm:text-2xl text-navy mt-0.5">0</div>
+            </div>
+            <span class="text-xs font-bold text-slate-400" id="stat-web-sms-today">Hoy: 0</span>
+          </div>
+        </section>
+
         <!-- CHARTS ROW (100% Pure CSS/SVG — Zero External Library Lag) -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
           
@@ -244,6 +276,12 @@
                 <option value="ALL">Todos los canales</option>
                 <option value="EMAIL">Solo Email</option>
                 <option value="WHATSAPP">Solo WhatsApp</option>
+                <option value="WEB">Toda Actividad Web</option>
+                <option value="WEB_VISIT">Visitas Web</option>
+                <option value="WEB_CALL">Clics Llamar</option>
+                <option value="WEB_WHATSAPP">Clics WhatsApp</option>
+                <option value="WEB_SMS">Clics SMS</option>
+                <option value="WEB_ROUTE">Rutas Tocadas</option>
               </select>
               <button type="button" onclick="fetchLogs()" class="px-3.5 py-2 rounded-xl bg-royal text-white text-xs font-bold">Actualizar</button>
             </div>
@@ -723,6 +761,7 @@
     }
 
     async function showApp() {
+      localStorage.setItem('dg_ignore_analytics', '1');
       document.getElementById('login-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
       document.getElementById('user-email-badge').textContent = currentUserEmail;
@@ -783,6 +822,7 @@
         });
         if (res.ok) {
           allLogs = await res.json();
+          renderWebStats();
           renderLogs();
         }
       } catch (e) {}
@@ -805,6 +845,24 @@
       } catch (e) {}
     }
 
+    function renderWebStats() {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const count = (ch) => {
+        const rows = allLogs.filter(l => l.channel === ch);
+        const today = rows.filter(l => (l.created_at || '').slice(0, 10) === todayStr).length;
+        return { total: rows.length, today };
+      };
+      const v = count('WEB_VISIT');
+      const c = count('WEB_CALL');
+      const w = count('WEB_WHATSAPP');
+      const s = count('WEB_SMS');
+      const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      set('stat-web-visits', v.total); set('stat-web-visits-today', `Hoy: ${v.today}`);
+      set('stat-web-calls', c.total); set('stat-web-calls-today', `Hoy: ${c.today}`);
+      set('stat-web-wa', w.total); set('stat-web-wa-today', `Hoy: ${w.today}`);
+      set('stat-web-sms', s.total); set('stat-web-sms-today', `Hoy: ${s.today}`);
+    }
+
     function goLogsPage(p) { logsPage = p; renderLogs(); }
 
     function renderLogs() {
@@ -812,7 +870,11 @@
       const pagEl = document.getElementById('logs-pagination');
       if (!list) return;
       const filter = document.getElementById('filter-log-channel').value;
-      const filtered = allLogs.filter(l => filter === 'ALL' || l.channel === filter);
+      const filtered = allLogs.filter(l => {
+        if (filter === 'ALL') return true;
+        if (filter === 'WEB') return String(l.channel || '').startsWith('WEB_');
+        return l.channel === filter;
+      });
       const logPageSize = 15;
       const totalPages = Math.max(1, Math.ceil(filtered.length / logPageSize));
       if (logsPage > totalPages) logsPage = totalPages;
@@ -826,8 +888,10 @@
 
       list.innerHTML = paged.map(l => {
         const date = new Date(l.created_at).toLocaleString('es-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-        const chColor = l.channel === 'EMAIL' ? 'bg-ice text-royal' : 'bg-emerald-50 text-emerald-700';
-        const stColor = l.status === 'Enviado' ? 'text-emerald-600' : 'text-red-600';
+        const chColor = l.channel === 'EMAIL' || l.channel === 'WEB_CALL' || l.channel === 'WEB_SMS'
+          ? 'bg-ice text-royal'
+          : (l.channel === 'WEB_VISIT' || l.channel === 'WEB_ROUTE' ? 'bg-slate-200 text-navy' : 'bg-emerald-50 text-emerald-700');
+        const stColor = (l.status === 'Enviado' || l.status === 'Real') ? 'text-emerald-600' : 'text-red-600';
         return `
           <div class="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-2">

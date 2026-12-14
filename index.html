@@ -753,7 +753,7 @@
 
       <div class="header-actions">
         <button type="button" onclick="toggleLanguage()" class="lang-switch" id="lang-label">🇪🇸 Español</button>
-        <a href="tel:+13473233895" class="btn-call-header">(347) 323-3895</a>
+        <a href="tel:+13473233895" onclick="trackWebEvent('WEB_CALL', 'Header')" class="btn-call-header">(347) 323-3895</a>
       </div>
     </div>
   </header>
@@ -781,11 +781,11 @@
           </p>
 
           <div class="hero-direct-cta hero-anim delay-3">
-            <a href="tel:+13473233895" class="btn-big-call">
+            <a href="tel:+13473233895" onclick="trackWebEvent('WEB_CALL', 'Hero')" class="btn-big-call">
               <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24"><path d="M6.62 10.79a15.053 15.053 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.46.57 3.58a1 1 0 0 1-.25 1.01l-2.2 2.2z"/></svg>
               <span data-en="Call (347) 323-3895" data-es="Llamar (347) 323-3895">Call (347) 323-3895</span>
             </a>
-            <a id="hero-wa-btn" href="https://wa.me/13473233895?text=Hello%20DG%20Towing%20LLC%2C%20I%20need%20a%20towing%20quote." target="_blank" rel="noopener" class="btn-big-wa">
+            <a id="hero-wa-btn" href="https://wa.me/13473233895?text=Hello%20DG%20Towing%20LLC%2C%20I%20need%20a%20towing%20quote." onclick="trackWebEvent('WEB_WHATSAPP', 'Hero')" target="_blank" rel="noopener" class="btn-big-wa">
               WhatsApp
             </a>
           </div>
@@ -1058,7 +1058,7 @@
       <div class="footer-top">
         <div>
           <span class="section-eyebrow" style="color:#93C5FD; margin-bottom:4px;" data-en="CALL 24/7 DISPATCH" data-es="LLAMAR DESPACHO 24/7">CALL 24/7 DISPATCH</span><br />
-          <a href="tel:+13473233895" class="footer-big-phone">+1 (347) 323-3895</a>
+          <a href="tel:+13473233895" onclick="trackWebEvent('WEB_CALL', 'Footer')" class="footer-big-phone">+1 (347) 323-3895</a>
           <p style="font-size:15px; color:#94A3B8; margin-top:8px;">info@dgtowingllc.com • Waterbury, CT</p>
         </div>
         <div>
@@ -1075,7 +1075,7 @@
 
   <!-- MOBILE STICKY BAR -->
   <div class="mobile-bar">
-    <a href="tel:+13473233895" class="m-call" data-en="Call (347) 323-3895" data-es="Llamar Ahora">Call (347) 323-3895</a>
+    <a href="tel:+13473233895" onclick="trackWebEvent('WEB_CALL', 'Mobile Bar')" class="m-call" data-en="Call (347) 323-3895" data-es="Llamar Ahora">Call (347) 323-3895</a>
     <button type="button" onclick="openMobileWhatsApp()" class="m-wa">WhatsApp</button>
   </div>
 
@@ -1209,6 +1209,7 @@
       document.getElementById('pickup').value = fromCity;
       document.getElementById('destination').value = toCity;
       calculateRoute();
+      trackWebEvent('WEB_ROUTE', `${fromCity} → ${toCity}`);
       const ticket = document.getElementById('quote');
       ticket.scrollIntoView({ behavior: 'smooth', block: 'start' });
       ticket.classList.add('ticket-flash');
@@ -1222,12 +1223,52 @@
       if (pickup && destination) {
         sendQuote('whatsapp');
       } else {
+        trackWebEvent('WEB_WHATSAPP', 'Mobile Bar');
         const defaultMsg = currentLang === 'en'
           ? 'Hello DG Towing LLC, I need a towing quote.'
           : 'Hola DG Towing LLC, necesito una cotización de grúa.';
         window.open(`https://wa.me/13473233895?text=${encodeURIComponent(defaultMsg)}`, '_blank');
       }
     }
+
+    function trackWebEvent(channel, recipient) {
+      try {
+        if (localStorage.getItem('dg_ignore_analytics') === '1') return;
+        const hp = (document.getElementById('dg-hp-field')?.value || '').trim();
+        if (hp) return;
+        const device = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop';
+        fetch('https://iqnigpsrmfiiydxyietl.supabase.co/rest/v1/dg_towing_logs', {
+          method: 'POST',
+          headers: {
+            'apikey': 'sb_publishable_bQ8QtLiqktNlmpfBUzyDXg_gjn5JY2h',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            channel,
+            recipient: String(recipient || 'Web').slice(0, 120),
+            template_type: `${device} • ${currentLang.toUpperCase()}`,
+            status: 'Real'
+          }),
+          keepalive: true
+        });
+      } catch (e) {}
+    }
+
+    (function initAnalytics() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('admin') === '1') localStorage.setItem('dg_ignore_analytics', '1');
+        if (params.get('admin') === '0') localStorage.removeItem('dg_ignore_analytics');
+        if (localStorage.getItem('dg_ignore_analytics') === '1') return;
+        if (sessionStorage.getItem('dg_v_sent') === '1') return;
+        sessionStorage.setItem('dg_v_sent', '1');
+        let src = 'Directo';
+        if (document.referrer) {
+          try { src = new URL(document.referrer).hostname.replace(/^www\./, '') || 'Directo'; } catch (e) {}
+        }
+        trackWebEvent('WEB_VISIT', src);
+      } catch (e) {}
+    })();
 
     function selectVehicleType(btn, category) {
       selectedVehicleCategory = category;
@@ -1365,8 +1406,10 @@
       } catch (e) {}
 
       if (channel === 'whatsapp') {
+        trackWebEvent('WEB_WHATSAPP', 'Cotizador');
         window.open(`https://wa.me/${phone}?text=${encoded}`, '_blank');
       } else {
+        trackWebEvent('WEB_SMS', 'Cotizador');
         window.location.href = `sms:+${phone}?&body=${encoded}`;
       }
     }
